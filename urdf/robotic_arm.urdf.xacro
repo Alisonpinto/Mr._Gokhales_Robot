@@ -58,7 +58,14 @@
   <link name="base_link">
     <xacro:part mesh="base.stl" xyz="0.002728 -0.085681 0.000074" rpy="1.570796 0 2.388176" material="white"/>
     <xacro:part mesh="servo_mg996r.stl" xyz="0.007476 -0.007012 0.009274" rpy="1.570796 0 -0.753417" material="servo_black"/>
-    <!-- base_link mass ~115 g (estimate). No <inertial> on the fixed root link (KDL limitation). -->
+    <inertial>
+  <origin xyz="0 0 0" rpy="0 0 0"/>
+  <mass value="0.115"/>
+  <inertia
+    ixx="0.0001" ixy="0" ixz="0"
+    iyy="0.0001" iyz="0"
+    izz="0.0001"/>
+</inertial>
   </link>
 
   <!-- Waist - rotates with J1. Holds the J2 shoulder servo (MG996R/MG995). -->
