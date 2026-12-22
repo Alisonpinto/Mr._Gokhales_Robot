@@ -1,0 +1,76 @@
+# Servo <-> URDF calibration table
+# ------------------------------------------------------------------------------
+# NOT used by display.launch.py. It is the place to record calibration results,
+# and will be read later by the ROS 2 <-> Arduino bridge.
+#
+# Conversion used later:
+#     servo_deg = offset_deg + direction * (urdf_rad * 180 / pi)
+#
+#   offset_deg : servo command (0-180) that puts the joint at URDF 0
+#                (URDF 0 = upper arm vertical, forearm horizontal, wrist level,
+#                 gripper pointing straight forward, gripper closed)
+#   direction  : +1 if a bigger servo angle turns the joint in the URDF positive
+#                direction, -1 if it turns it the other way
+#
+# Every value marked verified: false is an ASSUMPTION:
+#   * the joint <-> Arduino axis mapping (Axis1 = waist ... Axis6 = gripper)
+#   * offset 90 / direction +1
+# Check each one on the real arm (see README, "Calibration") and set verified: true.
+#
+# URDF positive directions (right-hand rule):
+#   joint_1 +  waist turns counter-clockwise seen from above
+#   joint_2 +  upper arm tilts forward
+#   joint_3 +  forearm tilts down
+#   joint_4 +  wrist rolls clockwise when looking from the elbow towards the gripper
+#   joint_5 +  gripper pitches down
+#   joint_6 +  gripper opens (0 = closed, 1.5 rad = fully open, ~59 mm between fingers)
+
+servo_calibration:
+  joint_1:            # waist
+    arduino_axis: 1
+    arduino_pin: 8
+    servo: MG996R
+    code_init_deg: 90       # InitPosAxis1 in Robot_Arm_code.ino
+    offset_deg: 90
+    direction: 1
+    verified: false
+  joint_2:            # shoulder
+    arduino_axis: 2
+    arduino_pin: 9
+    servo: MG996R / MG995
+    code_init_deg: 80
+    offset_deg: 90
+    direction: 1
+    verified: false
+  joint_3:            # elbow
+    arduino_axis: 3
+    arduino_pin: 10
+    servo: MG996R
+    code_init_deg: 110
+    offset_deg: 90
+    direction: 1
+    verified: false
+  joint_4:            # wrist roll
+    arduino_axis: 4
+    arduino_pin: 11
+    servo: SG90
+    code_init_deg: 0
+    offset_deg: 90
+    direction: 1
+    verified: false
+  joint_5:            # wrist pitch
+    arduino_axis: 5
+    arduino_pin: 12
+    servo: SG90
+    code_init_deg: 90
+    offset_deg: 90
+    direction: 1
+    verified: false
+  joint_6:            # gripper (servo turns gear2 directly, 1:1)
+    arduino_axis: 6
+    arduino_pin: 13
+    servo: SG90
+    code_init_deg: 90
+    offset_deg: 90          # servo angle when the fingers just touch (closed)
+    direction: 1
+    verified: false
