@@ -1,6 +1,6 @@
 # Mr. Gokhale's Robot — 6-DOF Robotic Arm (ROS 2 + Gazebo + RViz2)
 
-A 6-DOF robotic arm simulated in **Gazebo Sim (Ignition)** and **RViz2** with a synchronized parallel-linkage gripper. Moving **`joint_6`** drives all 5 passive claw linkage joints together in real time via `ros_gz_bridge` and `gripper_mimic_bridge.py`.
+A 6-DOF robotic arm simulated in **Gazebo Sim** and **RViz2** with a synchronized parallel-linkage gripper. Moving **`joint_6`** drives all 5 passive claw linkage joints together in real time via `ros_gz_bridge` and `gripper_mimic_bridge.py`.
 
 ---
 
@@ -20,175 +20,97 @@ Drop your screenshots into `screenshots/` and reference them like this:
 
 ---
 
-## 0. One-Time Workspace Build
+## 1. Dependencies
+
+Ensure your ROS 2 environment (`$ROS_DISTRO`, e.g. `lyrical`) is installed along with the following packages:
+
+* `ros-$ROS_DISTRO-ros-gz-sim`
+* `ros-$ROS_DISTRO-ros-gz-bridge`
+* `ros-$ROS_DISTRO-robot-state-publisher`
+* `ros-$ROS_DISTRO-xacro`
+* `ros-$ROS_DISTRO-rviz2`
+* `ros-$ROS_DISTRO-joint-state-publisher-gui` *(for standalone RViz2 mode)*
+
+You can also install package dependencies via `rosdep`:
+
+```bash
+cd ~/robotic_arm_ws
+rosdep install --from-paths src --ignore-src -r -y
+```
+
+---
+
+## 2. Build & Source the Workspace
 
 Run this after cloning the repo or editing files inside `src/robotic_arm_description/`:
 
 ```bash
 cd ~/robotic_arm_ws
-colcon build --symlink-install
+colcon build --packages-select robotic_arm_description
 source ~/robotic_arm_ws/install/setup.bash
 ```
 
 ---
 
-## Part 1: Launch Gazebo Sim + Synced Gripper (5 Terminals)
+## 3. One-Command Gazebo Simulation
 
-Open **5 separate terminals** (or tabs) and run them in order.
+Launch Gazebo Sim (`worlds/arm_world.sdf`), `robot_state_publisher`, robot spawning at `(0.2, 0.0, 1.025)`, `ros_gz_bridge`, and `gripper_mimic_bridge.py` in a single terminal:
 
-### Terminal 1 — Start Gazebo Sim
 ```bash
-export GZ_SIM_RESOURCE_PATH=$HOME/robotic_arm_ws/install/robotic_arm_description/share
-gz sim ~/robotic_arm_ws/src/robotic_arm_description/worlds/arm_world.sdf
+ros2 launch robotic_arm_description sim.launch.py
 ```
 
-### Terminal 2 — Generate URDF & Start `robot_state_publisher`
+### Optional: Launch with RViz2
+
+To start RViz2 alongside Gazebo Sim (using `rviz/robotic_arm.rviz` and `use_sim_time:=true`):
+
 ```bash
-source ~/robotic_arm_ws/install/setup.bash
-xacro ~/robotic_arm_ws/src/robotic_arm_description/urdf/robotic_arm.urdf.xacro > /tmp/robotic_arm.urdf
-
-python3 -c '
-import yaml
-with open("/tmp/robotic_arm.urdf") as f:
-    urdf = f.read()
-with open("/tmp/rsp_params.yaml", "w") as f:
-    yaml.dump({"robot_state_publisher": {"ros__parameters": {"robot_description": urdf}}}, f)
-'
-
-ros2 run robot_state_publisher robot_state_publisher --ros-args --params-file /tmp/rsp_params.yaml
+ros2 launch robotic_arm_description sim.launch.py use_rviz:=true
 ```
-
-### Terminal 3 — Spawn the Robotic Arm into Gazebo
-```bash
-source ~/robotic_arm_ws/install/setup.bash
-ros2 run ros_gz_sim create \
-  -world arm_world \
-  -file /tmp/robotic_arm.urdf \
-  -name robotic_arm \
-  -x 0.2 -y 0.0 -z 1.025
-```
-
-> **In Gazebo:** Click the orange **Play** button (top-right). Then open **⋮ (3 dots) → Joint position controller** to see all 11 joint sliders.
-
-### Terminal 4 — Start `ros_gz_bridge`
-Bridges `/joint_states` (Gazebo → ROS 2) and the 5 passive gripper `cmd_pos` topics (ROS 2 → Gazebo).
-```bash
-source ~/robotic_arm_ws/install/setup.bash
-ros2 run ros_gz_bridge parameter_bridge \
-  --ros-args -p config_file:=$HOME/robotic_arm_ws/src/robotic_arm_description/config/gripper_bridge.yaml
-```
-
-### Terminal 5 — Start the Gripper Mimic Script
-Subscribes to `/joint_states`, reads `joint_6`, and mirrors it to all 5 passive claw joints.
-```bash
-source ~/robotic_arm_ws/install/setup.bash
-python3 ~/robotic_arm_ws/src/robotic_arm_description/scripts/gripper_mimic_bridge.py
-```
-
-### How to Control the Arm & Claw
-* Drag **`joint_1` – `joint_5`** sliders to move the arm.
-* Drag **only the `joint_6`** slider to open and close the gripper.
-* Do **not** drag the 5 passive sliders below `joint_6` (`left_finger_joint`, `left_grip_link_joint`, `right_gear_joint`, `right_finger_joint`, `right_grip_link_joint`)—they are driven automatically by `gripper_mimic_bridge.py`.
 
 ---
 
-## Part 2: Launch RViz2 (Open in a Separate Terminal)
+## 4. Joint Sliders & Gripper Operation
 
-### Option A: RViz2 Synced Live with Gazebo (Recommended)
-Keep **Terminals 1–5** running from Part 1, then open **Terminal 6**:
-
-```bash
-source ~/robotic_arm_ws/install/setup.bash
-rviz2
-```
-
-Inside RViz2:
-1. Set **Fixed Frame** (top-left under *Global Options*) to `world` (or `base_link`).
-2. Click **Add** → **RobotModel** → set **Description Topic** to `/robot_description`.
-3. Click **Add** → **TF** (optional, to see joint frames/axes).
-
-Moving the sliders in Gazebo will update the arm live in RViz2 via `/joint_states`.
-
-### Option B: RViz2 Standalone (No Gazebo)
-Use this if you only want to inspect the URDF and test joints without Gazebo physics.
-
-**Terminal 1 — `robot_state_publisher`:**
-```bash
-source ~/robotic_arm_ws/install/setup.bash
-xacro ~/robotic_arm_ws/src/robotic_arm_description/urdf/robotic_arm.urdf.xacro > /tmp/robotic_arm.urdf
-
-python3 -c '
-import yaml
-with open("/tmp/robotic_arm.urdf") as f:
-    urdf = f.read()
-with open("/tmp/rsp_params.yaml", "w") as f:
-    yaml.dump({"robot_state_publisher": {"ros__parameters": {"robot_description": urdf}}}, f)
-'
-
-ros2 run robot_state_publisher robot_state_publisher --ros-args --params-file /tmp/rsp_params.yaml
-```
-
-**Terminal 2 — Joint State Publisher GUI:**
-```bash
-source ~/robotic_arm_ws/install/setup.bash
-ros2 run joint_state_publisher_gui joint_state_publisher_gui
-```
-
-**Terminal 3 — RViz2:**
-```bash
-source ~/robotic_arm_ws/install/setup.bash
-rviz2
-```
-
-Inside RViz2, set **Fixed Frame** to `world` (or `base_link`) and add **RobotModel** with **Description Topic** set to `/robot_description`.
+1. In Gazebo, if the simulation is paused, click the orange **Play** button.
+2. Open **⋮ (3 dots) → Joint position controller** to view all 11 joint sliders.
+3. **Arm control**: Drag **`joint_1` – `joint_5`** sliders to move the arm.
+4. **Gripper control**: Drag **only the `joint_6`** slider to open and close the gripper.
+   * Do **not** drag the 5 passive sliders (`right_gear_joint`, `left_finger_joint`, `right_finger_joint`, `left_grip_link_joint`, `right_grip_link_joint`)—they are driven automatically by `gripper_mimic_bridge.py`.
 
 ---
 
-## Verification & Debugging Commands
+## 5. Standalone RViz2 (No Gazebo)
 
-Run any of these in an extra terminal if something isn't moving:
+To preview the URDF model in RViz2 with `joint_state_publisher_gui` sliders without running Gazebo:
 
-* **Check Gazebo `joint_state` topic exists:**
-  ```bash
-  gz topic -l | grep joint_state
-  ```
-* **Check Gazebo `cmd_pos` topics:**
-  ```bash
-  gz topic -l | grep cmd_pos
-  ```
-* **Check if ROS 2 is receiving live `/joint_states`:**
-  ```bash
-  ros2 topic echo /joint_states --once
-  ```
-* **Check `gripper_mimic_bridge.py` output on a passive joint:**
-  ```bash
-  gz topic -e -t /model/robotic_arm/joint/right_gear_joint/0/cmd_pos -n 3
-  ```
-* **Manually test moving `joint_1` from the terminal:**
-  ```bash
-  gz topic -t "/model/robotic_arm/joint/joint_1/0/cmd_pos" -m gz.msgs.Double -p "data: 0.7"
-  ```
+```bash
+ros2 launch robotic_arm_description display.launch.py
+```
 
 ---
 
-## What We Fixed During Development
+## 6. Clean Shutdown
 
-1. **Empty Joint Position Controller panel in Gazebo**
-   * **Cause:** Gazebo had no `JointStatePublisher` system plugin loaded on the model, so the controller GUI didn't display any joints.
-   * **Fix:** Added `ignition-gazebo-joint-state-publisher-system` (`ignition::gazebo::systems::JointStatePublisher`) inside the `<gazebo>` block of `src/robotic_arm_description/urdf/robotic_arm.urdf.xacro`.
+Press **`Ctrl+C`** in the terminal running `ros2 launch`. `sim.launch.py` is configured with `on_exit_shutdown:=true` so Gazebo, `robot_state_publisher`, `ros_gz_bridge`, `gripper_mimic_bridge.py`, and optional `rviz2` shut down cleanly together.
 
-2. **Gripper not mirroring (`joint_6` moved alone, claw stayed crooked)**
-   * **Cause:** `ros2 topic echo /joint_states --once` returned nothing because Gazebo was publishing joint states only on its internal topic `/world/arm_world/model/robotic_arm/joint_state`. Because `gripper_mimic_bridge.py` listens to ROS 2 `/joint_states`, it received zero updates and never sent mirrored commands to the 5 passive joints.
-   * **Fix:** Added a `GZ_TO_ROS` bridge entry in `src/robotic_arm_description/config/gripper_bridge.yaml`:
-     ```yaml
-     - ros_topic_name: "/joint_states"
-       gz_topic_name: "/world/arm_world/model/robotic_arm/joint_state"
-       ros_type_name: "sensor_msgs/msg/JointState"
-       gz_type_name: "gz.msgs.Model"
-       direction: GZ_TO_ROS
-     ```
-   * **Result:** All 5 passive joints (`left_finger_joint`, `left_grip_link_joint`, `right_gear_joint`, `right_finger_joint`, `right_grip_link_joint`) now mirror `joint_6` symmetrically in real time.
+---
 
-3. **GitHub push only uploaded a symlink / submodule pointer**
-   * **Cause:** `src/robotic_arm_description` was originally a symlink (`mode 120000`) pointing to a folder that contained its own nested `.git` directory (`mode 160000`).
-   * **Fix:** Replaced the symlink with the real directory, removed the nested `src/robotic_arm_description/.git` folder, ignored `build/`, `install/`, `log/`, `__pycache__/`, and `*.pyc` in `.gitignore`, and pushed the full package to `main`.
+## 7. Troubleshooting
+
+* **Verify `/joint_states` is publishing** (check that `joint_6` updates when moving the slider):
+  ```bash
+  ros2 topic echo /joint_states
+  ```
+* **Verify passive gripper command topics**:
+  ```bash
+  ros2 topic list | grep /model/robotic_arm/joint/
+  ```
+* **Check running ROS 2 nodes**:
+  ```bash
+  ros2 node list
+  ```
+* **Rebuild after editing launch, world, or script files**:
+  ```bash
+  cd ~/robotic_arm_ws && colcon build --packages-select robotic_arm_description && source install/setup.bash
+  ```
