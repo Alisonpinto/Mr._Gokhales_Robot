@@ -16,6 +16,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import (
     Command,
     EnvironmentVariable,
+    FindExecutable,
     LaunchConfiguration,
     PathJoinSubstitution,
 )
@@ -32,6 +33,12 @@ def generate_launch_description():
         default_value="false",
         description="Whether to launch RViz2",
     )
+    use_sim_time_arg = DeclareLaunchArgument(
+        "use_sim_time",
+        default_value="true",
+        description="Use simulation clock",
+    )
+    use_sim_time = LaunchConfiguration("use_sim_time")
 
     gz_resource_path = SetEnvironmentVariable(
         name="GZ_SIM_RESOURCE_PATH",
@@ -45,7 +52,8 @@ def generate_launch_description():
     robot_description = ParameterValue(
         Command(
             [
-                "xacro ",
+                FindExecutable(name="xacro"),
+                " ",
                 PathJoinSubstitution([pkg_share, "urdf", "robotic_arm.urdf.xacro"]),
             ]
         ),
@@ -75,7 +83,7 @@ def generate_launch_description():
         parameters=[
             {
                 "robot_description": robot_description,
-                "use_sim_time": True,
+                "use_sim_time": use_sim_time,
             }
         ],
     )
@@ -85,18 +93,12 @@ def generate_launch_description():
         executable="create",
         output="screen",
         arguments=[
-            "-world",
-            "arm_world",
-            "-topic",
-            "/robot_description",
-            "-name",
-            "robotic_arm",
-            "-x",
-            "0.2",
-            "-y",
-            "0.0",
-            "-z",
-            "1.025",
+            "-world", "arm_world",
+            "-topic", "/robot_description",
+            "-name", "robotic_arm",
+            "-x", "0.2",
+            "-y", "0.0",
+            "-z", "1.025",
         ],
     )
 
@@ -109,7 +111,7 @@ def generate_launch_description():
                 "config_file": PathJoinSubstitution(
                     [pkg_share, "config", "gripper_bridge.yaml"]
                 ),
-                "use_sim_time": True,
+                "use_sim_time": use_sim_time,
             }
         ],
         output="screen",
@@ -118,13 +120,13 @@ def generate_launch_description():
     gripper_mimic_bridge = ExecuteProcess(
         cmd=[
             "python3",
-            PathJoinSubstitution(
-                [pkg_share, "scripts", "gripper_mimic_bridge.py"]
-            ),
+            PathJoinSubstitution([pkg_share, "scripts", "gripper_mimic_bridge.py"]),
         ],
         output="screen",
     )
 
+    # RViz2 is a top-level node gated only by use_rviz.
+    # It does NOT depend on the spawn process exiting.
     rviz2 = Node(
         package="rviz2",
         executable="rviz2",
@@ -133,25 +135,28 @@ def generate_launch_description():
             "-d",
             PathJoinSubstitution([pkg_share, "rviz", "robotic_arm.rviz"]),
         ],
-        parameters=[{"use_sim_time": True}],
+        parameters=[{"use_sim_time": use_sim_time}],
         condition=IfCondition(LaunchConfiguration("use_rviz")),
         output="screen",
     )
 
+    # Bridge and mimic only need to wait for the spawn so the joints exist.
     start_after_spawn = RegisterEventHandler(
         OnProcessExit(
             target_action=spawn_robot,
-            on_exit=[gripper_bridge, gripper_mimic_bridge, rviz2],
+            on_exit=[gripper_bridge, gripper_mimic_bridge],
         )
     )
 
     return LaunchDescription(
         [
             use_rviz_arg,
+            use_sim_time_arg,
             gz_resource_path,
             gazebo,
             robot_state_publisher,
             spawn_robot,
             start_after_spawn,
+            rviz2,
         ]
     )
