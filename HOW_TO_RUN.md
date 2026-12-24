@@ -114,3 +114,17 @@ Press **`Ctrl+C`** in the terminal running `ros2 launch`. `sim.launch.py` is con
   ```bash
   cd ~/robotic_arm_ws && colcon build --packages-select robotic_arm_description && source install/setup.bash
   ```
+
+---
+
+> [!IMPORTANT]
+> **Quick Launch (Gazebo + RViz2 + Joint State Publisher GUI):**
+> ```bash
+> # Terminal 1
+> source ~/robotic_arm_ws/install/setup.bash
+> ros2 launch robotic_arm_description sim.launch.py use_rviz:=true
+>
+> # Terminal 2
+> source ~/robotic_arm_ws/install/setup.bash
+> ros2 run joint_state_publisher_gui joint_state_publisher_gui
+> ```
